@@ -37,3 +37,20 @@ class OrderBase(ABC):
     @abstractmethod
     def ozet_getir(self):
         pass
+    def ara_urun_hesaplama(self):
+        toplam=0.0
+        for urun in self._urunler:
+            toplam+=urun["fiyat"]*urun["adet"]
+        return toplam
+    @classmethod
+    def gecerli_durumlari_goster(cls):
+        return cls.gecerli_durumlar
+    @staticmethod
+    def urunleri_dogrula(urunler):
+        if not isinstance(urunler,list):
+            return False
+        if len(urunler)==0:
+            return False
+        return True
+    
+
