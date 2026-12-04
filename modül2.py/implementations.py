@@ -3,7 +3,8 @@ from modüle2.base import SiparisTemel,GecersizSiparisVerisiHatasi
 class StandartSiparis(SiparisTemel):
     def __init__(self,siparis_id,musteri_adi,urunler,siparis_tarihi,teslimat_gunu=3):
         super().__init__(siparis_id,musteri_adi,urunler)
-        self.teslimat_gunu=self.teslimat_gunu
+        self.teslimat_gunu=teslimat_gunu
+        self.siparis_tarihi=siparis_tarihi
         self._toplam_tutar=self.toplam_hesapla()
     @property
     def teslimat_gunu(self):
@@ -85,6 +86,83 @@ class KurumsalSiparis(SiparisTemel):
             siparis_tarihi=veri.get("siparis_tarihi", datetime.now()),
             indirim_orani=veri.get("indirim_orani", 0.15),
             vergi_no=veri.get("vergi_no", ""),
+        )
+class HediyelikSiparis(SiparisTemel):
+    def __init__(self, siparis_id, musteri_adi, urunler, siparis_tarihi, hediye_notu="", paketleme_ucreti=29.90, fatura_gizle=True):
+        super().__init__(siparis_id, musteri_adi, urunler, siparis_tarihi)
+        self.hediye_notu = hediye_notu
+        self.paketleme_ucreti = paketleme_ucreti
+        self.fatura_gizle = fatura_gizle
+        self._toplam_tutar = self.toplam_hesapla()
+    @property
+    def hediye_notu(self):
+        return self._hediye_notu
+    @hediye_notu.setter
+    def hediye_notu(self, deger):
+        if len(str(deger).strip()) > 200:
+            raise GecersizSiparisVerisiHatasi("Hediye notu en fazla 200 karakter olabilir.")
+        self._hediye_notu = str(deger).strip()
+    @property
+    def paketleme_ucreti(self):
+        return self._paketleme_ucreti
+    @paketleme_ucreti.setter
+    def paketleme_ucreti(self, deger):
+        if deger < 0:
+            raise GecersizSiparisVerisiHatasi("Hediye paketleme ücreti negatif olamaz.")
+        self._paketleme_ucreti = float(deger)
+    def toplam_hesapla(self):
+        self._toplam_tutar = round(self.ara_toplam_hesapla() + self.paketleme_ucreti, 2)
+        return self._toplam_tutar
+    def siparis_ozeti_getir(self):
+        irsaliye = "Fiyatsız İrsaliye" if self.fatura_gizle else "Standart Fatura"
+        return f"[Hediyelik] {self.siparis_id} - {self.musteri_adi} | Tutar: {self.toplam_tutar:.2f} TL ({irsaliye})"
+    @classmethod
+    def sozlukten_olustur(cls, veri):
+        return cls(
+            siparis_id=veri.get("siparis_id") or cls.siparis_id_uret("HDY"),
+            musteri_adi=veri["musteri_adi"],
+            urunler=veri["urunler"],
+            siparis_tarihi=veri.get("siparis_tarihi", datetime.now()),
+            hediye_notu=veri.get("hediye_notu", ""),
+            paketleme_ucreti=veri.get("paketleme_ucreti", 29.90),
+            fatura_gizle=veri.get("fatura_gizle", True),
+        )
+class MagazadanTeslimSiparis(SiparisTemel):
+    def __init__(self, siparis_id, musteri_adi, urunler, siparis_tarihi, sube_kodu="SUBE-01", teslim_kodu="123456"):
+        super().__init__(siparis_id, musteri_adi, urunler, siparis_tarihi)
+        self.sube_kodu = sube_kodu
+        self.teslim_kodu = teslim_kodu
+        self._toplam_tutar = self.toplam_hesapla()
+    @property
+    def sube_kodu(self):
+        return self._sube_kodu
+    @sube_kodu.setter
+    def sube_kodu(self, deger):
+        if not str(deger).strip().upper().startswith("SUBE-"):
+            raise GecersizSiparisVerisiHatasi("Şube kodu 'SUBE-' ile başlamalıdır (ör. SUBE-01).")
+        self._sube_kodu = str(deger).strip().upper()
+    @property
+    def teslim_kodu(self):
+        return self._teslim_kodu
+    @teslim_kodu.setter
+    def teslim_kodu(self, deger):
+        if not str(deger).strip().isdigit() or len(str(deger).strip()) != 6:
+            raise GecersizSiparisVerisiHatasi("Teslim kodu 6 haneli rakamlardan oluşmalıdır.")
+        self._teslim_kodu = str(deger).strip()
+    def toplam_hesapla(self):
+        self._toplam_tutar = round(self.ara_toplam_hesapla(), 2)
+        return self._toplam_tutar
+    def siparis_ozeti_getir(self):
+        return f"[Mağazadan Teslim] {self.siparis_id} - {self.musteri_adi} | Şube: {self.sube_kodu} | Kod: {self.teslim_kodu}"
+    @classmethod
+    def sozlukten_olustur(cls, veri):
+        return cls(
+            siparis_id=veri.get("siparis_id") or cls.siparis_id_uret("MGZ"),
+            musteri_adi=veri["musteri_adi"],
+            urunler=veri["urunler"],
+            siparis_tarihi=veri.get("siparis_tarihi", datetime.now()),
+            sube_kodu=veri.get("sube_kodu", "SUBE-01"),
+            teslim_kodu=veri.get("teslim_kodu", "123456"),
         )
 class SiparisServisi:
     def __init__(self, depo):
