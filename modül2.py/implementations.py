@@ -1,10 +1,11 @@
 from datetime import datetime
-from modüle2.base import SiparisTemel,GecersizSiparisVerisiHatasi
-class StandartSiparis(SiparisTemel):
+from modüle2.base import OrderBase
+class StandartSiparis(OrderBase):
     def __init__(self,siparis_id,musteri_adi,urunler,siparis_tarihi,teslimat_gunu=3):
         super().__init__(siparis_id,musteri_adi,urunler)
         self.teslimat_gunu=teslimat_gunu
         self.siparis_tarihi=siparis_tarihi
+        self.musteri_adi=musteri_adi
         self._toplam_tutar=self.toplam_hesapla()
     @property
     def teslimat_gunu(self):
@@ -12,7 +13,7 @@ class StandartSiparis(SiparisTemel):
     @teslimat_gunu.setter
     def teslimat_gunu(self,deger):
         if deger<1:
-            raise GecersizSiparisVerisiHatasi("Teslimat süresi en az 1 gün olmalıdır")
+            raise ValueError("Teslimat süresi en az 1 gün olmalıdır")
         self._teslimat_gunu=deger
     def toplam_hesapla(self):
         tutar = self.ara_toplam_hesapla()
@@ -29,7 +30,7 @@ class StandartSiparis(SiparisTemel):
             siparis_tarihi=veri.get("siparis_tarihi", datetime.now()),
             teslimat_gunu=veri.get("teslimat_gunu", 3),
             )
-class EkspresSiparis(SiparisTemel):
+class EkspresSiparis(OrderBase):
     def __init__(self, siparis_id, musteri_adi, urunler, siparis_tarihi, ekspres_ucreti=49.90):
         super().__init__(siparis_id, musteri_adi, urunler, siparis_tarihi)
         self.ekspres_ucreti = ekspres_ucreti
@@ -40,7 +41,7 @@ class EkspresSiparis(SiparisTemel):
     @ekspres_ucreti.setter
     def ekspres_ucreti(self, deger):
         if deger < 0:
-            raise GecersizSiparisVerisiHatasi("Hızlı teslimat ücreti negatif olamaz.")
+            raise ValueError("Hızlı teslimat ücreti negatif olamaz.")
         self._ekspres_ucreti = float(deger)
     def toplam_hesapla(self):
         self._toplam_tutar = round(self.ara_toplam_hesapla() + self.ekspres_ucreti, 2)
@@ -56,7 +57,7 @@ class EkspresSiparis(SiparisTemel):
             siparis_tarihi=veri.get("siparis_tarihi", datetime.now()),
             ekspres_ucreti=veri.get("ekspres_ucreti", 49.90),
         )
-class KurumsalSiparis(SiparisTemel):
+class KurumsalSiparis(OrderBase):
     def __init__(self, siparis_id, musteri_adi, urunler, siparis_tarihi, indirim_orani=0.15, vergi_no=""):
         super().__init__(siparis_id, musteri_adi, urunler, siparis_tarihi)
         self.indirim_orani = indirim_orani
@@ -68,7 +69,7 @@ class KurumsalSiparis(SiparisTemel):
     @indirim_orani.setter
     def indirim_orani(self, deger):
         if not (0.0 <= deger <= 0.50):
-            raise GecersizSiparisVerisiHatasi("Kurumsal indirim oranı 0.0 ile 0.50 arasında olmalıdır.")
+            raise ValueError("Kurumsal indirim oranı 0.0 ile 0.50 arasında olmalıdır.")
         self._indirim_orani = float(deger)
     def toplam_hesapla(self):
         ara_toplam = self.ara_toplam_hesapla()
@@ -87,7 +88,7 @@ class KurumsalSiparis(SiparisTemel):
             indirim_orani=veri.get("indirim_orani", 0.15),
             vergi_no=veri.get("vergi_no", ""),
         )
-class HediyelikSiparis(SiparisTemel):
+class HediyelikSiparis(OrderBase):
     def __init__(self, siparis_id, musteri_adi, urunler, siparis_tarihi, hediye_notu="", paketleme_ucreti=29.90, fatura_gizle=True):
         super().__init__(siparis_id, musteri_adi, urunler, siparis_tarihi)
         self.hediye_notu = hediye_notu
@@ -100,7 +101,7 @@ class HediyelikSiparis(SiparisTemel):
     @hediye_notu.setter
     def hediye_notu(self, deger):
         if len(str(deger).strip()) > 200:
-            raise GecersizSiparisVerisiHatasi("Hediye notu en fazla 200 karakter olabilir.")
+            raise ValueError("Hediye notu en fazla 200 karakter olabilir.")
         self._hediye_notu = str(deger).strip()
     @property
     def paketleme_ucreti(self):
@@ -108,7 +109,7 @@ class HediyelikSiparis(SiparisTemel):
     @paketleme_ucreti.setter
     def paketleme_ucreti(self, deger):
         if deger < 0:
-            raise GecersizSiparisVerisiHatasi("Hediye paketleme ücreti negatif olamaz.")
+            raise ValueError("Hediye paketleme ücreti negatif olamaz.")
         self._paketleme_ucreti = float(deger)
     def toplam_hesapla(self):
         self._toplam_tutar = round(self.ara_toplam_hesapla() + self.paketleme_ucreti, 2)
@@ -127,7 +128,7 @@ class HediyelikSiparis(SiparisTemel):
             paketleme_ucreti=veri.get("paketleme_ucreti", 29.90),
             fatura_gizle=veri.get("fatura_gizle", True),
         )
-class MagazadanTeslimSiparis(SiparisTemel):
+class MagazadanTeslimSiparis(OrderBase):
     def __init__(self, siparis_id, musteri_adi, urunler, siparis_tarihi, sube_kodu="SUBE-01", teslim_kodu="123456"):
         super().__init__(siparis_id, musteri_adi, urunler, siparis_tarihi)
         self.sube_kodu = sube_kodu
@@ -139,7 +140,7 @@ class MagazadanTeslimSiparis(SiparisTemel):
     @sube_kodu.setter
     def sube_kodu(self, deger):
         if not str(deger).strip().upper().startswith("SUBE-"):
-            raise GecersizSiparisVerisiHatasi("Şube kodu 'SUBE-' ile başlamalıdır (ör. SUBE-01).")
+            raise ValueError("Şube kodu 'SUBE-' ile başlamalıdır (ör. SUBE-01).")
         self._sube_kodu = str(deger).strip().upper()
     @property
     def teslim_kodu(self):
@@ -147,7 +148,7 @@ class MagazadanTeslimSiparis(SiparisTemel):
     @teslim_kodu.setter
     def teslim_kodu(self, deger):
         if not str(deger).strip().isdigit() or len(str(deger).strip()) != 6:
-            raise GecersizSiparisVerisiHatasi("Teslim kodu 6 haneli rakamlardan oluşmalıdır.")
+            raise ValueError("Teslim kodu 6 haneli rakamlardan oluşmalıdır.")
         self._teslim_kodu = str(deger).strip()
     def toplam_hesapla(self):
         self._toplam_tutar = round(self.ara_toplam_hesapla(), 2)
@@ -204,6 +205,72 @@ class SiparisServisi:
     def _mevcut_siparisi_getir(self, siparis_id):
         siparis = self.depo.id_ile_getir(siparis_id)
         if siparis is None:
-            raise GecersizSiparisVerisiHatasi(f"Sipariş bulunamadı: {siparis_id}")
+            raise ValueError(f"Sipariş bulunamadı: {siparis_id}")
         return siparis
+class KuponYoneticisi:
+    def __init__(self):
+        self.kuponlar={}
+    def kupon_tanimlama(self,kod,indirim_orani,min_tutar=0.0,son_kullanma_tarihi=None,kullanim_limit=100):
+        temiz_kod=str(kod).strip().lower()
+        if len(temiz_kod)<3:
+            raise ValueError("Kupon kodu en az 3 karakterli olmalı.")
+        if temiz_kod in self.kuponlar:
+            raise ValueError(f"{temiz_kod} kupon kodu zaten tanımlıdır.")
+        if not (0.0 < float(indirim_orani) <= 0.80):
+            raise ValueError("Kupon indirim oranı 0.0 ile 0.80 arasında olmalıdır.")
+        if float(min_tutar) < 0:
+            raise ValueError("Min sepet tutarı negatif olmaz.")
+        if int(kullanim_limit) <= 0:
+            raise ValueError("Kullanım limiti en az 1 olmalıdır.")
+        self.kuponlar[temiz_kod] = {
+            "kod": temiz_kod,
+            "indirim_orani": float(indirim_orani),
+            "min_tutar": float(min_tutar),
+            "son_kullanma_tarihi": son_kullanma_tarihi,
+            "kullanim_limit": int(kullanim_limit),
+            "kullanilan_adet": 0,
+            "aktif": True,
+        }
+    def kupon_dogrula(self, kod, sepet_tutari):
+        temiz_kod = str(kod).strip().lower()
+        kupon = self.kuponlar.get(temiz_kod)
+        if not kupon:
+            raise ValueError(f"'{temiz_kod}' geçersiz bir kupon kodudur.")
+        if not kupon["aktif"]:
+            raise ValueError(f"'{temiz_kod}' kuponu pasif durumdadır.")
+        if kupon["kullanilan_adet"] >= kupon["kullanim_limit"]:
+            raise ValueError(f"'{temiz_kod}' kuponunun kullanım limiti dolmuştur.")
+        if kupon["son_kullanma_tarihi"] and datetime.now() > kupon["son_kullanma_tarihi"]:
+            raise ValueError(f"'{temiz_kod}' kuponunun süresi dolmuştur.")
+        if float(sepet_tutari) < kupon["min_tutar"]:
+            raise ValueError(f"Bu kupon için minimum sepet tutarı {kupon['min_tutar']:.2f} TL olmalıdır.")
+        return kupon
+    def indirim_uygula(self, siparis, kod):
+        if not isinstance(siparis, OrderBase):
+            raise ValueError("Kupon yalnızca geçerli bir sipariş nesnesine uygulanabilir.")
+        mevcut_tutar = siparis.tutar_hesapla()
+        kupon = self.kupon_dogrula(kod, mevcut_tutar)
+        indirim_tutari = round(mevcut_tutar * kupon["indirim_orani"], 2)
+        indirimli_tutar = round(mevcut_tutar - indirim_tutari, 2)
+        kupon["kullanilan_adet"] += 1
+        return {
+            "siparis_id": siparis.siparis_id,
+            "kupon_kodu": kupon["kod"],
+            "eski_tutar": mevcut_tutar,
+            "indirim_tutari": indirim_tutari,
+            "yeni_tutar": indirimli_tutar,
+        }
+    def kuponu_pasif_yap(self, kod):
+        temiz_kod = str(kod).strip().lower()
+        if temiz_kod not in self.kuponlar:
+            raise ValueError(f"'{temiz_kod}' adında bir kupon bulunamadı.")
+        self.kuponlar[temiz_kod]["aktif"] = False
+        return True
+    def aktif_kuponlari_listele(self):
+        aktif_kupon_listesi = []
+        for kupon in self.kuponlar.values():
+            if kupon["aktif"]:
+                aktif_kupon_listesi.append(kupon)
+        return aktif_kupon_listesi
+        
         
