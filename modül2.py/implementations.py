@@ -272,5 +272,92 @@ class KuponYoneticisi:
             if kupon["aktif"]:
                 aktif_kupon_listesi.append(kupon)
         return aktif_kupon_listesi
+class KapidaOdeme(OrderBase):
+    max_sepet_limiti=6500
+    kapida_odeme_ucreti=25.0
+    kartli_odeme_komisyonu=0.0020
+    def __init__(self,
+                 siparis_id,
+                 musteri_adi,
+                 urunler,
+                 siparis_tarihi=None,
+                 odeme_tercihi="nakit",
+                 teslimat_adresi=""):
+        super().__init__(siparis_id,musteri_adi,urunler,siparis_tarihi)
+        self._sepet_limiti_kontrol_et()
+        self.odeme_tercihi = odeme_tercihi
+        self.teslimat_adresi = teslimat_adresi
+        self._tahsilat_tamamlandi = False
+        self._tahsil_edilen_tutar = 0.0
+        self._toplam_tutar = self.tutar_hesapla()
+    @property
+    def odeme_tercihi(self):
+            return self._odeme_tercihi
+    @odeme_tercihi.setter
+    def odeme_tercihi(self, deger):
+            temiz_tip = str(deger).strip().lower()
+            if temiz_tip not in ("nakit", "kart"):
+                raise ValueError("Kapıda ödeme tercihi sadece 'nakit' veya 'kart' olabilir.")
+            self._odeme_tercihi = temiz_tip
+    @property
+    def teslimat_adresi(self):
+            return self._teslimat_adresi
+    @teslimat_adresi.setter
+    def teslimat_adresi(self, deger):
+            temiz_adres=str(deger).strip()
+            if len(temiz_adres)<8:
+                raise ValueError("Teslimat adresi en az 8 karakter olmalıdır.")
+            self._teslimat_adresi = temiz_adres
+    @property
+    def tahsilat_tamamlandi(self):
+            return self._tahsilat_tamamlandi
+    def _sepet_limiti_kontrol_et(self):
+        ara_toplam = self.ara_urun_hesaplama()
+        if ara_toplam > self.max_sepet_limiti:
+            raise ValueError(f"Kapıda ödeme tutarı en fazla {self.max_sepet_limiti:.2f} TL olabilir.")
+    def tahsilat_hizmet_bedeli_hesapla(self):
+        ara_toplam = self.ara_urun_hesaplama()
+        if self._odeme_tercihi == "kart":
+            kart_komisyonu = ara_toplam * self.kartli_odeme_komisyonu
+            return round(self.kapida_odeme_ucreti + kart_komisyonu, 2)
+        return round(self.kapida_odeme_ucreti, 2)
+    def tutar_hesapla(self):
+        self._sepet_limiti_kontrol_et()
+        ara_toplam = self.ara_urun_hesaplama()
+        hizmet_bedeli = self.tahsilat_hizmet_bedeli_hesapla()
+        self._toplam_tutar = round(ara_toplam + hizmet_bedeli, 2)
+        return self._toplam_tutar
+    def tahsilati_onayla(self, odenen_tutar):
+        if self._durum == "iptal_edildi":
+            raise ValueError("İptal edilmiş sipariş için tahsilat yapılamaz.")
+        if self._tahsilat_tamamlandi:
+            raise ValueError("Bu siparişin tahsilatı zaten tamamlanmış.")
+        beklenen_tutar = self.tutar_hesapla()
+        if round(float(odenen_tutar), 2) != beklenen_tutar:
+            raise ValueError(f"Eksik veya hatalı ödeme: Beklenen {beklenen_tutar:.2f} TL, alınan {float(odenen_tutar):.2f} TL.")
+        self._tahsil_edilen_tutar = beklenen_tutar
+        self._tahsilat_tamamlandi = True
+        return True
+    def ozet_getir(self):
+        if self._tahsilat_tamamlandi:
+            tahsilat_durumu = "Tahsil Edildi"
+        else:
+            tahsilat_durumu = "Teslimatta Ödenecek"
+        return (
+            f"[Kapıda Ödeme - {self.odeme_tercihi.title()}] {self.siparis_id} - {self.musteri_adi} | "
+            f"Tutar: {self.toplam_tutar:.2f} TL ({tahsilat_durumu})")
+    @classmethod
+    def sozlukten_olustur(cls, veri):
+        nesne = cls(
+            siparis_id=veri["siparis_id"],
+            musteri_adi=veri["musteri_adi"],
+            urunler=veri["urunler"],
+            siparis_tarihi=veri.get("siparis_tarihi", datetime.now()),
+            odeme_tercihi=veri.get("odeme_tercihi", "nakit"),
+            teslimat_adresi=veri.get("teslimat_adresi", "Merkez Mahallesi No:1"),)
+        if veri.get("tahsilat_tamamlandi"):
+            nesne._tahsilat_tamamlandi = True
+            nesne._tahsil_edilen_tutar = nesne.toplam_tutar
+        return nesne
         
         
