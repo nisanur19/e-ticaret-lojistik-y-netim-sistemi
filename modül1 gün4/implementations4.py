@@ -65,3 +65,21 @@ class DepoServisi:
 
     def urun_sil(self, urun_id: str) -> bool:
         return self._repository.kayit_sil(urun_id)
+
+    @classmethod
+    def varsayilan_servis_olustur(cls) -> "DepoServisi":
+        return cls(DepoRepository())
+
+    @classmethod
+    def sistem_bilgisi_ver(cls) -> str:
+        return f"Servis Sınıfı: {cls.__name__} - Modül 1 Depo Yönetimi"
+
+    @staticmethod
+    def birim_fiyat_hesapla(temel_fiyat: float, katsayi: float) -> float:
+        if temel_fiyat < 0 or katsayi < 0:
+            raise ValueError("Değerler negatif olamaz.")
+        return temel_fiyat * katsayi
+
+    @staticmethod
+    def barkod_gecerli_mi(barkod: str) -> bool:
+        return bool(barkod and len(barkod) >= 5)
