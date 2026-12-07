@@ -1,132 +1,114 @@
 from abc import ABC, abstractmethod
+class DepoUrunTaban(ABC):
 
+def __init__(
+self,
+urun_id: str,
+stok_kodu: str,
+ad: str,
+miktar: int,
+konum: str,
+durum: str = "in_stock",
+):
+self._urun_id = urun_id
+self._stok_kodu = stok_kodu
+self._ad = ad
+self._miktar = miktar
+self._konum = konum
+self._durum = durum
 
-class ParselTemeli(ABC):
+@property
+def urun_id(self) -> str:
+return self._urun_id
 
-    IZINLI_DURUMLAR = (
-        "bos",
-        "ekilmis",
-        "buyuyor",
-        "hasada_hazir"
-    )
+@urun_id.setter
+def urun_id(self, deger: str) -> None:
+if not deger:
+raise ValueError("Ürün ID alanı boş bırakılamaz.")
+self._urun_id = deger
 
-    def __init__(
-        self,
-        parsel_id: int,
-        ad: str,
-        alan_dekar: float,
-        toprak_tipi: str,
-        urun_adi: str = None,
-        durum: str = "bos"
-    ):
-        if not isinstance(parsel_id, int) or isinstance(parsel_id, bool) or parsel_id <= 0:
-            raise ValueError("Parsel ID pozitif bir tam say i olmalidir.".replace(" i ", "i "))
+@property
+def stok_kodu(self) -> str:
+return self._stok_kodu
 
-        self.__parsel_id = parsel_id
-        self.ad = ad
-        self.alan_dekar = alan_dekar
-        self.toprak_tipi = toprak_tipi
-        self.urun_adi = urun_adi
-        self.durum = durum
+@stok_kodu.setter
+def stok_kodu(self, deger: str) -> None:
+if not deger:
+raise ValueError("Stok kodu boş bırakılamaz.")
+self._stok_kodu = deger
 
-    @staticmethod
-    def alan_dogrula(deger):
-        if not isinstance(deger, (int, float)) or isinstance(deger, bool):
-            raise ValueError("Parsel alani sayisal olmalidir.")
+@property
+def ad(self) -> str:
+return self._ad
 
-        if deger <= 0:
-            raise ValueError("Parsel alani sifirdan buyuk olmalidir.")
+@ad.setter
+def ad(self, deger: str) -> None:
+if not deger:
+raise ValueError("Ürün adı boş bırakılamaz.")
+self._ad = deger
 
-        return float(deger)
+@property
+def miktar(self) -> int:
+return self._miktar
 
-    @staticmethod
-    def metin_normallestir(deger):
-        if not isinstance(deger, str):
-            raise ValueError("Deger metin olmalidir.")
+@miktar.setter
+def miktar(self, deger: int) -> None:
+if deger < 0:
+raise ValueError("Ürün miktarı negatif olamaz.")
+self._miktar = deger
 
-        deger = deger.strip()
+@property
+def konum(self) -> str:
+return self._konum
 
-        if not deger:
-            raise ValueError("Bu alan bos birakilamaz.")
+@konum.setter
+def konum(self, deger: str) -> None:
+if not deger:
+raise ValueError("Raf konumu boş bırakılamaz.")
+self._konum = deger
 
-        return deger
+@property
+def durum(self) -> str:
+return self._durum
 
-    @classmethod
-    def izinli_durumlari_getir(cls):
-        return cls.IZINLI_DURUMLAR
+@durum.setter
+def durum(self, deger: str) -> None:
+gecerli_durumlar = ["in_stock", "low_stock", "out_of_stock"]
+if deger not in gecerli_durumlar:
+raise ValueError("Geçersiz stok durumu.")
+self._durum = deger
 
-    @classmethod
-    def durum_gecerli_mi(cls, durum):
-        return isinstance(durum, str) and durum in cls.IZINLI_DURUMLAR
+@abstractmethod
+def urun_detaylarini_getir(self) -> str:
+pass
 
-    @property
-    def parsel_id(self):
-        return self.__parsel_id
+@abstractmethod
+def depolama_maliyeti_hesapla(self) -> float:
+pass
 
-    @property
-    def ad(self):
-        return self.__ad
+@abstractmethod
+def stok_durumunu_guncelle(self) -> None:
+pass
 
-    @ad.setter
-    def ad(self, deger):
-        self.__ad = self.metin_normallestir(deger)
+@abstractmethod
+def veri_dogrula(self) -> bool:
+pass
 
-    @property
-    def alan_dekar(self):
-        return self.__alan_dekar
+def __str__(self) -> str:
+return (
+f"ID: {self._urun_id} | SKU: {self._stok_kodu} | Ad: {self._ad} |"
+f" Miktar: {self._miktar} | Konum: {self._konum} | Durum: {self._durum}"
+)
 
-    @alan_dekar.setter
-    def alan_dekar(self, deger):
-        self.__alan_dekar = self.alan_dogrula(deger)
+def __repr__(self) -> str:
+return (
+f"{self.__class__.__name__}(urun_id='{self._urun_id}',"
+f" stok_kodu='{self._stok_kodu}', ad='{self._ad}',"
+f" miktar={self._miktar}, konum='{self._konum}',"
+f" durum='{self._durum}')"
+)
 
-    @property
-    def toprak_tipi(self):
-        return self.__toprak_tipi
-
-    @toprak_tipi.setter
-    def toprak_tipi(self, deger):
-        self.__toprak_tipi = self.metin_normallestir(deger)
-
-    @property
-    def urun_adi(self):
-        return self.__urun_adi
-
-    @urun_adi.setter
-    def urun_adi(self, deger):
-        if deger is not None:
-            deger = self.metin_normallestir(deger)
-
-        self.__urun_adi = deger
-
-    @property
-    def durum(self):
-        return self.__durum
-
-    @durum.setter
-    def durum(self, deger):
-        if not self.durum_gecerli_mi(deger):
-            raise ValueError("Gecersiz parsel durumu.")
-
-        self.__durum = deger
-
-    def durum_guncelle(self, yeni_durum):
-        self.durum = yeni_durum
-        return self.durum
-
-    def ortak_bilgileri_getir(self):
-        return {
-            "parsel_id": self.parsel_id,
-            "ad": self.ad,
-            "alan_dekar": self.alan_dekar,
-            "toprak_tipi": self.toprak_tipi,
-            "urun_adi": self.urun_adi,
-            "durum": self.durum
-        }
-
-    @abstractmethod
-    def urun_ek(self, urun_adi):
-        pass
-
-    @abstractmethod
-    def parsel_tipini_getir(self):
-        pass
+def __eq__(self, diger) -> object:
+if not isinstance(diger, DepoUrunTaban):
+return False
+return self._urun_id == diger.urun_id and self._stok_kodu == diger.stok_kodu
