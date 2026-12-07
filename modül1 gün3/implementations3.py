@@ -1,52 +1,42 @@
-from base import ParselTemeli
-class SeraParseli(ParselTemeli):
+from typing import List, Optional, Union
+from app.modules.module_1.base import DepoUrunTaban
 
- def __init__(
-  self,
-  parsel_id,
-  ad,
-  alan_dekar,
-  toprak_tipi,
-  sera_sicakligi,
-  urun_adi=None,
-  durum="bos",
-  ):
-  super().__init__(
-  parsel_id=parsel_id,
-  ad=ad,
-  alan_dekar= alan_dekar,
-  toprak_tipi=toprak_tipi,
-  urun_adi=urun_adi,
-  durum=durum,
-  )
-  self.sera_sicakligi = sera_sicakligi
 
-@property
-def sera_sicakligi(self):
- return self.__sera_sicakligi
+class DepoRepository:
 
-@sera_sicakligi.setter
-def sera_sicakligi(self, deger):
- if not isinstance(deger, (int, float)) or isinstance(deger, bool):
-  raise ValueError("Sera sicakligi sayisal olmalidir.")
- if deger < -50 or deger > 60:
-  raise ValueError("Sera sicakligi gecerli bir aralika olmalidir.")
- self.__sera_sicakligi = float(deger)
+    def __init__(self) -> None:
+        self._veritabani: List[DepoUrunTaban] = []
 
-def sera_detaylarini_getir(self):
- detaylar = self.ortak_bilgileri_getir()
- detaylar["sera_sicakligi"] = self.sera_sicakligi
- return detaylar
+    def kayit_ekle(self, urun: DepoUrunTaban) -> bool:
+        if not isinstance(urun, DepoUrunTaban):
+            raise TypeError("Sadece DepoUrunTaban türünden nesneler eklenebilir.")
+        for mevcut_urun in self._veritabani:
+            if mevcut_urun.urun_id == urun.urun_id:
+                return False
+        self._veritabani.append(urun)
+        return True
 
-def sicaklik_guncelle(self, yeni_sicaklik):
- self.sera_sicakligi = yeni_sicaklik
- return self.sera_sicakligi
+    def kayit_sil(self, urun_id: str) -> bool:
+        for urun in self._veritabani:
+            if urun.urun_id == urun_id:
+                self._veritabani.remove(urun)
+                return True
+        return False
 
-def isitma_gerekli_mi(self):
- return self.sera_sicakligi < 15.0
+    def id_ile_bul(self, urun_id: str) -> Optional[DepoUrunTaban]:
+        for urun in self._veritabani:
+            if urun.urun_id == urun_id:
+                return urun
+        return None
 
-def havalandirma_gerekli_mi(self):
- return self.sera_sicakligi > 30.0
+    def duruma_gore_filtrele(self, durum: str) -> List[DepoUrunTaban]:
+        return [urun for urun in self._veritabani if urun.durum == durum]
 
-def parsel_tipini_getir(self):
- return "Sera Parseli"
+    def konuma_gore_filtrele(self, konum: str) -> List[DepoUrunTaban]:
+        return [urun for urun in self._veritabani if urun.konum == konum]
+
+    def tumunu_getir(self) -> List[DepoUrunTaban]:
+        return list(self._veritabani)
+
+    def kayit_sayisi(self) -> int:
+        return len(self._veritabani)
