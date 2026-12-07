@@ -1,0 +1,85 @@
+import json
+from pathlib import Path
+from .base import OrderBase
+from .implementations import (
+    StandartSiparis,
+    EkspresSiparis,
+    KurumsalSiparis,
+    HediyelikSiparis,
+    MagazadanTeslimSiparis,
+    KapidaOdeme,)
+
+class SiparisDeposu:
+    sinif_haritasi = {
+        "StandartSiparis": StandartSiparis,
+        "EkspresSiparis": EkspresSiparis,
+        "KurumsalSiparis": KurumsalSiparis,
+        "HediyelikSiparis": HediyelikSiparis,
+        "MagazadanTeslimSiparis": MagazadanTeslimSiparis,
+        "KapidaOdeme": KapidaOdeme,
+    }
+    def __init__(self, dosya_yolu=None):
+        self._siparisler = {}
+        self._dosya_yolu = Path(dosya_yolu) if dosya_yolu else None
+        if self._dosya_yolu and self._dosya_yolu.exists():
+            self.dosyadan_yukle()
+    def ekle(self, siparis):
+        if not isinstance(siparis, OrderBase):
+            raise ValueError("Depoya yalnızca OrderBase nesneleri eklenebilir.")
+        if siparis.siparis_id in self._siparisler:
+            raise ValueError(f"Bu sipariş ID zaten kayıtlı: {siparis.siparis_id}")
+        self._siparisler[siparis.siparis_id] = siparis
+        self._otomatik_kaydet()
+    def getir(self, siparis_id):
+        return self._siparisler.get(siparis_id)
+    def guncelle(self, siparis):
+        if siparis.siparis_id not in self._siparisler:
+            raise ValueError(f"Güncellenecek sipariş bulunamadı: {siparis.siparis_id}")
+        self._siparisler[siparis.siparis_id] = siparis
+        self._otomatik_kaydet()
+    def sil(self, siparis_id):
+        if siparis_id not in self._siparisler:
+            raise ValueError(f"Silinecek sipariş bulunamadı: {siparis_id}")
+        del self._siparisler[siparis_id]
+        self._otomatik_kaydet()
+    def tumunu_getir(self):
+        return list(self._siparisler.values())
+    def dosyaya_kaydet(self):
+        if not self._dosya_yolu:
+            return
+        veriler = []
+        for siparis in self._siparisler.values():
+            kayit = siparis.sozluge_cevir()
+            if isinstance(siparis, KurumsalSiparis):
+                kayit["vergi_no"] = siparis.vergi_no
+            elif isinstance(siparis, EkspresSiparis):
+                kayit["ayni_gun_teslimat"] = siparis.ayni_gun_teslimat
+            elif isinstance(siparis, HediyelikSiparis):
+                kayit["hediye_notu"] = siparis.hediye_notu
+            elif isinstance(siparis, MagazadanTeslimSiparis):
+                kayit["sube_kodu"] = siparis.sube_kodu
+            elif isinstance(siparis, KapidaOdeme):
+                kayit["odeme_tercihi"] = siparis.odeme_tercihi
+                kayit["teslimat_adresi"] = siparis.teslimat_adresi
+                kayit["tahsilat_tamamlandi"] = siparis.tahsilat_tamamlandi
+            veriler.append(kayit)
+        self._dosya_yolu.write_text(json.dumps(veriler, ensure_ascii=False, indent=2), encoding="utf-8")
+    def dosyadan_yukle(self):
+        if not self._dosya_yolu or not self._dosya_yolu.exists():
+            return
+        icerik = self._dosya_yolu.read_text(encoding="utf-8")
+        if not icerik.strip():
+            return
+        veriler = json.loads(icerik)
+        self._siparisler.clear()
+        for kayit in veriler:
+            sinif_adi = kayit.get("sinif")
+            hedef_sinif = self.sinif_haritasi.get(sinif_adi)
+            if hedef_sinif:
+                nesne = hedef_sinif.sozlukten_olustur(kayit)
+                if "durum" in kayit:
+                    nesne.durum = kayit["durum"]
+                self._siparisler[nesne.siparis_id] = nesne
+    def _otomatik_kaydet(self):
+        if self._dosya_yolu:
+            self.dosyaya_kaydet()
