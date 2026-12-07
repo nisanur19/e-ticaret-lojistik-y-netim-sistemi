@@ -1,116 +1,112 @@
-class TahilParseli:
+def urun_detaylarini_getir(self) -> str:
+        return (
+            f"Standart Ürün - Paketleme: {self._paketleme_turu}, Konum:"
+            f" {self._konum}"
+        )
 
-    def tahil_detaylarini_getir(self):
-        return {
-            "parsel_id": self.parsel_id,
-            "parsel_adi": self.ad,
-            "tahil_tipi": self.tahil_tipi,
-            "alan_dekar": self.alan_dekar,
-            "urun_adi": self.urun_adi,
-            "durum": self.durum
-        }
+    def depolama_maliyeti_hesapla(self) -> float:
+        return self._miktar * 5.0
 
-    def tohum_ihtiyaci_hesapla(self, dekar_basi_tohum_miktari):
-        if not isinstance(dekar_basi_tohum_miktari, (int, float)) or isinstance(dekar_basi_tohum_miktari, bool):
-            raise ValueError("Tohum miktari pozitif bir sayi olmalidir.")
+    def stok_durumunu_guncelle(self) -> None:
+        if self._miktar <= 0:
+            self._durum = "out_of_stock"
+        elif self._miktar < 10:
+            self._durum = "low_stock"
+        else:
+            self._durum = "in_stock"
 
-        if dekar_basi_tohum_miktari <= 0:
-            raise ValueError("Tohum miktari sifirdan buyuk olmalidir.")
-
-        return self.alan_dekar * dekar_basi_tohum_miktari
-
-    def tahil_tipi_guncelle(self, yeni_tahil_tipi):
-        if not isinstance(yeni_tahil_tipi, str):
-            raise ValueError("Tahil tipi metin olmalidir.")
-
-        yeni_tahil_tipi = yeni_tahil_tipi.strip()
-
-        if not yeni_tahil_tipi:
-            raise ValueError("Tahil tipi bos birakilamaz.")
-
-        self.tahil_tipi = yeni_tahil_tipi
-        return self.tahil_tipi
+    def veri_dogrula(self) -> bool:
+        return bool(self._urun_id and self._stok_kodu and self._miktar >= 0)
 
 
-class SebzeParseli:
+class KirilabilirUrun(DepoUrunTaban):
+    def __init__(
+        self,
+        urun_id: str,
+        stok_kodu: str,
+        ad: str,
+        miktar: int,
+        konum: str,
+        durum: str = "in_stock",
+        koruma_seviyesi: str = "Yüksek Koruma",
+    ):
+        super().__init__(urun_id, stok_kodu, ad, miktar, konum, durum)
+        self._koruma_seviyesi = koruma_seviyesi
 
-    def sebze_detaylarini_getir(self):
-        return {
-            "parsel_id": self.parsel_id,
-            "parsel_adi": self.ad,
-            "sulama_sikligi": self.sulama_sikligi,
-            "alan_dekar": self.alan_dekar,
-            "urun_adi": self.urun_adi,
-            "durum": self.durum
-        }
+    @property
+    def koruma_seviyesi(self) -> str:
+        return self._koruma_seviyesi
 
-    def haftalik_sulama_hesapla(self):
-        if not isinstance(self.sulama_sikligi, int) or isinstance(self.sulama_sikligi, bool):
-            raise ValueError("Sulama sikligi tam sayi olmalidir.")
+    @koruma_seviyesi.setter
+    def koruma_seviyesi(self, deger: str) -> None:
+        if not deger:
+            raise ValueError("Koruma seviyesi boş bırakılamaz.")
+        self._koruma_seviyesi = deger
 
-        if self.sulama_sikligi <= 0:
-            raise ValueError("Sulama sikligi sifirdan buyuk olmalidir.")
+    def urun_detaylarini_getir(self) -> str:
+        return (
+            f"Kırılabilir Ürün - Koruma: {self._koruma_seviyesi}, Konum:"
+            f" {self._konum}"
+        )
 
-        return self.sulama_sikligi * 7
+    def depolama_maliyeti_hesapla(self) -> float:
+        return self._miktar * 12.5
 
-    def sulama_sikligi_guncelle(self, yeni_siklik):
-        if not isinstance(yeni_siklik, int) or isinstance(yeni_siklik, bool):
-            raise ValueError("Sulama sikligi tam sayi olmalidir.")
+    def stok_durumunu_guncelle(self) -> None:
+        if self._miktar <= 0:
+            self._durum = "out_of_stock"
+        elif self._miktar < 5:
+            self._durum = "low_stock"
+        else:
+            self._durum = "in_stock"
 
-        if yeni_siklik <= 0:
-            raise ValueError("Sulama sikligi sifirdan buyuk olmalidir.")
+    def veri_dogrula(self) -> bool:
+        return bool(
+            self._urun_id
+            and self._stok_kodu
+            and self._miktar >= 0
+            and self._koruma_seviyesi
+        )
 
-        self.sulama_sikligi = yeni_siklik
-        return self.sulama_sikligi
 
+class SogukZincirUrunu(DepoUrunTaban):
+    def __init__(
+        self,
+        urun_id: str,
+        stok_kodu: str,
+        ad: str,
+        miktar: int,
+        konum: str,
+        durum: str = "in_stock",
+        saklama_sicakligi: float = -18.0,
+    ):
+        super().__init__(urun_id, stok_kodu, ad, miktar, konum, durum)
+        self._saklama_sicakligi = saklama_sicakligi
 
-class MeyveBahcesi:
+    @property
+    def saklama_sicakligi(self) -> float:
+        return self._saklama_sicakligi
 
-    def meyve_bahcesi_detaylarini_getir(self):
-        return {
-            "parsel_id": self.parsel_id,
-            "parsel_adi": self.ad,
-            "agac_sayisi": self.agac_sayisi,
-            "alan_dekar": self.alan_dekar,
-            "urun_adi": self.urun_adi,
-            "durum": self.durum
-        }
+    @saklama_sicakligi.setter
+    def saklama_sicakligi(self, deger: float) -> None:
+        self._saklama_sicakligi = deger
 
-    def agac_yogunlugu_hesapla(self):
-        if self.alan_dekar <= 0:
-            raise ValueError("Alan sifirdan buyuk olmalidir.")
+    def urun_detaylarini_getir(self) -> str:
+        return (
+            f"Soğuk Zincir Ürünü - Sıcaklık: {self._saklama_sicakligi}°C, Konum:"
+            f" {self._konum}"
+        )
 
-        return self.agac_sayisi / self.alan_dekar
+    def depolama_maliyeti_hesapla(self) -> float:
+        return self._miktar * 20.0
 
-    def agac_sayisi_guncelle(self, yeni_agac_sayisi):
-        if not isinstance(yeni_agac_sayisi, int) or isinstance(yeni_agac_sayisi, bool):
-            raise ValueError("Agac sayisi tam sayi olmalidir.")
+    def stok_durumunu_guncelle(self) -> None:
+        if self._miktar <= 0:
+            self._durum = "out_of_stock"
+        elif self._miktar < 15:
+            self._durum = "low_stock"
+        else:
+            self._durum = "in_stock"
 
-        if yeni_agac_sayisi < 0:
-            raise ValueError("Agac sayisi negatif olamaz.")
-
-        self.agac_sayisi = yeni_agac_sayisi
-        return self.agac_sayisi
-
-    def agac_ekle(self, miktar):
-        if not isinstance(miktar, int) or isinstance(miktar, bool):
-            raise ValueError("Miktar tam sayi olmalidir.")
-
-        if miktar <= 0:
-            raise ValueError("Miktar sifirdan buyuk olmalidir.")
-
-        self.agac_sayisi += miktar
-        return self.agac_sayisi
-
-    def agac_kaldir(self, miktar):
-        if not isinstance(miktar, int) or isinstance(miktar, bool):
-            raise ValueError("Miktar tam sayi olmalidir.")
-
-        if miktar <= 0:
-            raise ValueError("Miktar sifirdan buyuk olmalidir.")
-
-        if miktar > self.agac_sayisi:
-            raise ValueError("Yeterli sayida agac yok.")
-
-        self.agac_sayisi -= miktar
-        return self.agac_sayisi
+    def veri_dogrula(self) -> bool:
+        return bool(self._urun_id and self._stok_kodu and self._miktar >= 0)
