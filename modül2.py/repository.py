@@ -7,7 +7,9 @@ from .implementations import (
     KurumsalSiparis,
     HediyelikSiparis,
     MagazadanTeslimSiparis,
-    KapidaOdeme,)
+    KapidaOdeme,
+    AbonelikSiparisi,
+    OnSiparis)
 
 class SiparisDeposu:
     sinif_haritasi = {
@@ -17,6 +19,8 @@ class SiparisDeposu:
         "HediyelikSiparis": HediyelikSiparis,
         "MagazadanTeslimSiparis": MagazadanTeslimSiparis,
         "KapidaOdeme": KapidaOdeme,
+        "AbonelikSiparisi": AbonelikSiparisi,
+        "OnSiparis": OnSiparis,
     }
     def __init__(self, dosya_yolu=None):
         self._siparisler = {}
@@ -62,6 +66,14 @@ class SiparisDeposu:
                 kayit["odeme_tercihi"] = siparis.odeme_tercihi
                 kayit["teslimat_adresi"] = siparis.teslimat_adresi
                 kayit["tahsilat_tamamlandi"] = siparis.tahsilat_tamamlandi
+            elif isinstance(siparis, AbonelikSiparisi):
+                kayit["periyot"] = siparis.periyot
+                kayit["donem_sayisi"] = siparis.donem_sayisi
+                kayit["abonelik_aktif"] = siparis.abonelik_aktif
+            elif isinstance(siparis, OnSiparis):
+                kayit["cikis_tarihi"] = siparis.cikis_tarihi.isoformat()
+                kayit["kapora_orani"] = siparis.kapora_orani
+                kayit["kapora_odendi"] = siparis._kapora_odendi
             veriler.append(kayit)
         self._dosya_yolu.write_text(json.dumps(veriler, ensure_ascii=False, indent=2), encoding="utf-8")
     def dosyadan_yukle(self):

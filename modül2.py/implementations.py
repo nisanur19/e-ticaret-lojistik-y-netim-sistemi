@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime,timedelta
 from modüle2.base import OrderBase
 class StandartSiparis(OrderBase):
     def __init__(self,siparis_id,musteri_adi,urunler,siparis_tarihi,teslimat_gunu=3):
@@ -359,5 +359,174 @@ class KapidaOdeme(OrderBase):
             nesne._tahsilat_tamamlandi = True
             nesne._tahsil_edilen_tutar = nesne.toplam_tutar
         return nesne
-        
+class AbonelikSiparisi(OrderBase):
+    periyot_indirimleri = {
+        "aylik": 0.05,
+        "uc_aylik": 0.10,
+        "yillik": 0.20,
+    }
+    periyot_gunleri = {
+        "aylik": 30,
+        "uc_aylik": 90,
+        "yillik": 365,
+    }
+    def __init__(
+        self,
+        siparis_id,
+        musteri_adi,
+        urunler,
+        siparis_tarihi=None,
+        periyot="aylik",
+        donem_sayisi=1,
+    ):
+        super().__init__(siparis_id, musteri_adi, urunler, siparis_tarihi)
+        self.periyot = periyot
+        self.donem_sayisi = donem_sayisi
+        self._abonelik_aktif = True
+        self._toplam_tutar = self.tutar_hesapla()
+    @property
+    def periyot(self):
+        return self._periyot
+    @periyot.setter
+    def periyot(self, deger):
+        temiz_periyot = str(deger).strip().lower()
+        if temiz_periyot not in self.periyot_indirimleri:
+            raise ValueError(f"Geçersiz abonelik periyodu: {deger}. İzin verilenler: {list(self.periyot_indirimleri.keys())}")
+        self._periyot = temiz_periyot
+    @property
+    def donem_sayisi(self):
+        return self._donem_sayisi
+    @donem_sayisi.setter
+    def donem_sayisi(self, deger):
+        sayi = int(deger)
+        if sayi < 1 or sayi > 24:
+            raise ValueError("Abonelik dönem sayısı 1 ile 24 arasında olmalıdır.")
+        self._donem_sayisi = sayi
+    @property
+    def abonelik_aktif(self):
+        return self._abonelik_aktif
+    def sonraki_yenileme_tarihi(self):
+        gun_farki = self.periyot_gunleri[self._periyot] * self._donem_sayisi
+        return self.siparis_tarihi + timedelta(days=gun_farki)
+    def aboneligi_dondur(self):
+        if self._durum == "iptal_edildi":
+            raise ValueError("İptal edilmiş abonelik siparişi dondurulamaz.")
+        if not self._abonelik_aktif:
+            raise ValueError("Abonelik zaten pasif durumda.")
+        self._abonelik_aktif = False
+        return True
+    def tutar_hesapla(self):
+        ara_toplam = self.ara_urun_hesaplama()
+        donemlik_toplam = ara_toplam * self._donem_sayisi
+        indirim_orani = self.periyot_indirimleri[self._periyot]
+        indirim_tutari = donemlik_toplam * indirim_orani
+        self._toplam_tutar = round(donemlik_toplam - indirim_tutari, 2)
+        return self._toplam_tutar
+    def ozet_getir(self):
+        durum_metni = "Aktif" if self._abonelik_aktif else "Donduruldu"
+        sonraki_tarih = self.sonraki_yenileme_tarihi().strftime("%Y-%m-%d")
+        return (
+            f"[Abonelik - {self.periyot.upper()} x{self.donem_sayisi}] {self.siparis_id} - {self.musteri_adi} | "
+            f"Tutar: {self.toplam_tutar:.2f} TL ({durum_metni}, Sonraki: {sonraki_tarih})"
+        )
+    @classmethod
+    def sozlukten_olustur(cls, veri):
+        nesne = cls(
+            siparis_id=veri["siparis_id"],
+            musteri_adi=veri["musteri_adi"],
+            urunler=veri["urunler"],
+            siparis_tarihi=veri.get("siparis_tarihi"),
+            periyot=veri.get("periyot", "aylik"),
+            donem_sayisi=veri.get("donem_sayisi", 1),
+        )
+        if veri.get("abonelik_aktif") is False:
+            nesne._abonelik_aktif = False
+        return nesne
+class OnSiparis(OrderBase):
+    minimum_kapora_orani = 0.25
+    maksimum_kapora_orani = 0.60
+    erken_rezervasyon_gunu = 30
+    erken_rezervasyon_indirimi = 0.08
+    def __init__(
+        self,
+        siparis_id,
+        musteri_adi,
+        urunler,
+        cikis_tarihi,
+        siparis_tarihi=None,
+        kapora_orani=0.30,
+    ):
+        super().__init__(siparis_id, musteri_adi, urunler, siparis_tarihi)
+        self.cikis_tarihi = cikis_tarihi
+        self.kapora_orani = kapora_orani
+        self._kapora_odendi = False
+        self._toplam_tutar = self.tutar_hesapla()
+    @property
+    def cikis_tarihi(self):
+        return self._cikis_tarihi
+    @cikis_tarihi.setter
+    def cikis_tarihi(self, deger):
+        if isinstance(deger, datetime):
+            tarih = deger
+        elif isinstance(deger, str):
+            tarih = datetime.fromisoformat(deger)
+        else:
+            raise ValueError("Geçersiz çıkış tarihi formatı.")
+        if tarih <= self.siparis_tarihi:
+            raise ValueError("Çıkış tarihi sipariş tarihinden ileri bir tarih olmalıdır.")
+        self._cikis_tarihi = tarih
+    @property
+    def kapora_orani(self):
+        return self._kapora_orani
+    @kapora_orani.setter
+    def kapora_orani(self, deger):
+        oran = float(deger)
+        if oran < self.minimum_kapora_orani or oran > self.maksimum_kapora_orani:
+            raise ValueError(
+                f"Kapora oranı {self.minimum_kapora_orani:.2f} ile {self.maksimum_kapora_orani:.2f} arasında olmalıdır."
+            )
+        self._kapora_orani = oran
+    def cikisa_kalan_gun(self):
+        fark = self._cikis_tarihi - self.siparis_tarihi
+        return fark.days
+    def kapora_tutari_hesapla(self):
+        genel_toplam = self.tutar_hesapla()
+        return round(genel_toplam * self._kapora_orani, 2)
+    def kalan_bakiye_hesapla(self):
+        genel_toplam = self.tutar_hesapla()
+        kapora = self.kapora_tutari_hesapla()
+        return round(genel_toplam - kapora, 2)
+    def kaporayi_onayla(self):
+        if self._durum == "iptal_edildi":
+            raise ValueError("İptal edilmiş ön sipariş için kapora alınamaz.")
+        self._kapora_odendi = True
+        return True
+    def tutar_hesapla(self):
+        ara_toplam = self.ara_urun_hesaplama()
+        if self.cikisa_kalan_gun() >= self.erken_rezervasyon_gunu:
+            indirim = ara_toplam * self.erken_rezervasyon_indirimi
+            self._toplam_tutar = round(ara_toplam - indirim, 2)
+        else:
+            self._toplam_tutar = round(ara_toplam, 2)
+        return self._toplam_tutar
+    def ozet_getir(self):
+        kapora = self.kapora_tutari_hesapla()
+        cikis_metni = self._cikis_tarihi.strftime("%Y-%m-%d")
+        return (
+            f"[Ön Sipariş - Çıkış: {cikis_metni}] {self.siparis_id} - {self.musteri_adi} | "
+            f"Toplam: {self.toplam_tutar:.2f} TL (Kapora: {kapora:.2f} TL)"
+        )
+    @classmethod
+    def sozlukten_olustur(cls, veri):
+        nesne = cls(
+            siparis_id=veri["siparis_id"],
+            musteri_adi=veri["musteri_adi"],
+            urunler=veri["urunler"],
+            cikis_tarihi=veri["cikis_tarihi"],
+            siparis_tarihi=veri.get("siparis_tarihi"),
+            kapora_orani=veri.get("kapora_orani", 0.30),
+        )
+        if veri.get("kapora_odendi"):
+            nesne._kapora_odendi = True
+        return nesne
         
