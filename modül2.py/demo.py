@@ -10,6 +10,8 @@ from modul2 import (
     SiparisServisi,
     AbonelikSiparisi,
     OnSiparis,
+    TaksitliSiparis,
+    IadeYoneticisi
 )
 def demo_calistir():
     depo = SiparisDeposu()
@@ -40,7 +42,21 @@ def demo_calistir():
         cikis_tarihi=datetime.now() + timedelta(days=45),
         kapora_orani=0.30,
     )
-    for siparis in (s1, s2, s3, s4, s5, s6, s7, s8):
+    s9 = TaksitliSiparis(
+        "SIP-109",
+        "Kerem Arslan",
+        [{"ad": "Akıllı Televizyon", "fiyat": 12000.0, "adet": 1}],
+        taksit_sayisi=6,
+        banka_adi="Garanti BBVA",
+    )
+    servis.siparis_olustur(s9)
+    iade_yoneticisi = IadeYoneticisi(depo)
+    iade_yoneticisi.iade_talebi_olustur("IADE-01", "SIP-105", "Yanlış model seçimi yapıldı")
+    iade_yoneticisi.iade_onayla("IADE-01")
+    print("\n- TÜR BAZLI CİRO DAĞILIMI -")
+    for tur, bilgi in servis.tur_bazli_ozet_cikar().items():
+        print(f"{tur}: {bilgi['adet']} adet -> {bilgi['toplam_tutar']:.2f} TL")
+    for siparis in (s1, s2, s3, s4, s5, s6, s7, s8, s9):
         servis.siparis_olustur(siparis)
     s6.tahsilati_onayla(s6.toplam_tutar)
     servis.siparise_kupon_uygula("SIP-102", "HOSGELDIN10")

@@ -207,6 +207,32 @@ class SiparisServisi:
         if siparis is None:
             raise ValueError(f"Sipariş bulunamadı: {siparis_id}")
         return siparis
+    def tur_bazli_ozet_cikar(self):
+        rapor = {}
+        for siparis in self.depo.tumunu_getir():
+            if siparis.durum == "iptal_edildi":
+                continue
+            tur = siparis.__class__.__name__
+            if tur not in rapor:
+                rapor[tur] = {"adet": 0, "toplam_tutar": 0.0}
+            rapor[tur]["adet"] += 1
+            rapor[tur]["toplam_tutar"] = round(rapor[tur]["toplam_tutar"] + siparis.toplam_tutar, 2)
+        return rapor
+    def en_cok_satilan_urun(self):
+        urun_adetleri = {}
+        for siparis in self.depo.tumunu_getir():
+            if siparis.durum == "iptal_edildi":
+                continue
+            for urun in siparis.urunler:
+                ad = urun["ad"]
+                urun_adetleri[ad] = urun_adetleri.get(ad, 0) + int(urun["adet"])
+        en_cok_urun = None
+        en_yuksek_adet = 0
+        for ad, adet in urun_adetleri.items():
+            if adet > en_yuksek_adet:
+                en_yuksek_adet = adet
+                en_cok_urun = (ad, adet)
+        return en_cok_urun
 class KuponYoneticisi:
     def __init__(self):
         self.kuponlar={}
@@ -529,4 +555,108 @@ class OnSiparis(OrderBase):
         if veri.get("kapora_odendi"):
             nesne._kapora_odendi = True
         return nesne
+class TaksitliSiparis(OrderBase):
+    vade_oranlari = {2: 0.0, 3: 0.03, 6: 0.07, 9: 0.11, 12: 0.15}
+    def __init__(self, siparis_id, musteri_adi, urunler, taksit_sayisi=3, banka_adi="Genel Banka", siparis_tarihi=None):
+        super().__init__(siparis_id, musteri_adi, urunler, siparis_tarihi)
+        self.taksit_sayisi = taksit_sayisi
+        self.banka_adi = banka_adi
+        self._toplam_tutar = self.tutar_hesapla()
+    @property
+    def taksit_sayisi(self):
+        return self._taksit_sayisi
+    @taksit_sayisi.setter
+    def taksit_sayisi(self, deger):
+        sayi = int(deger)
+        if sayi not in self.vade_oranlari:
+            raise ValueError(f"Geçersiz taksit sayısı: {sayi}. Seçenekler: {list(self.vade_oranlari.keys())}")
+        self._taksit_sayisi = sayi
+    @property
+    def banka_adi(self):
+        return self._banka_adi
+    @banka_adi.setter
+    def banka_adi(self, deger):
+        temiz_banka = str(deger).strip()
+        if len(temiz_banka) < 2:
+            raise ValueError("Banka adı en az 2 karakter olmalıdır.")
+        self._banka_adi = temiz_banka
+    def aylik_taksit_tutari(self):
+        return round(self.tutar_hesapla() / self._taksit_sayisi, 2)
+    def odeme_plani_olustur(self):
+        plan = []
+        aylik_tutar = self.aylik_taksit_tutari()
+        for ay in range(1, self._taksit_sayisi + 1):
+            vade_tarihi = (self.siparis_tarihi + timedelta(days=30 * ay)).strftime("%Y-%m-%d")
+            plan.append({"taksit_no": ay, "vade_tarihi": vade_tarihi, "tutar": aylik_tutar})
+        return plan
+    def tutar_hesapla(self):
+        ara_toplam = self.ara_urun_hesaplama()
+        vade_orani = self.vade_oranlari[self._taksit_sayisi]
+        self._toplam_tutar = round(ara_toplam * (1.0 + vade_orani), 2)
+        return self._toplam_tutar
+    def ozet_getir(self):
+        return (
+            f"[Taksitli - {self.taksit_sayisi}x {self.aylik_taksit_tutari():.2f} TL] {self.siparis_id} - "
+            f"{self.musteri_adi} | Toplam: {self.toplam_tutar:.2f} TL ({self.banka_adi})"
+        )
+    @classmethod
+    def sozlukten_olustur(cls, veri):
+        return cls(
+            siparis_id=veri["siparis_id"],
+            musteri_adi=veri["musteri_adi"],
+            urunler=veri["urunler"],
+            taksit_sayisi=veri.get("taksit_sayisi", 3),
+            banka_adi=veri.get("banka_adi", "Genel Banka"),
+            siparis_tarihi=veri.get("siparis_tarihi"),
+        )
+class IadeYoneticisi:
+    def __init__(self, depo):
+        self.depo = depo
+        self._iade_talepleri = {}
+    def iade_talebi_olustur(self, talep_id, siparis_id, sebep):
+        temiz_sebep = str(sebep).strip()
+        if len(temiz_sebep) < 5:
+            raise ValueError("İade sebebi en az 5 karakter olmalıdır.")
+        if talep_id in self._iade_talepleri:
+            raise ValueError(f"Bu iade talep ID zaten mevcut: {talep_id}")
+        siparis = self.depo.getir(siparis_id)
+        if siparis is None:
+            raise ValueError(f"İade edilecek sipariş bulunamadı: {siparis_id}")
+        if siparis.durum == "iptal_edildi":
+            raise ValueError("İptal edilmiş sipariş için iade talebi oluşturulamaz.")
+        kayit = {
+            "talep_id": talep_id,
+            "siparis_id": siparis_id,
+            "musteri_adi": siparis.musteri_adi,
+            "iade_tutari": siparis.toplam_tutar,
+            "sebep": temiz_sebep,
+            "durum": "beklemede",
+        }
+        self._iade_talepleri[talep_id] = kayit
+        return kayit
+    def iade_onayla(self, talep_id):
+        talep = self._talebi_getir(talep_id)
+        if talep["durum"] != "beklemede":
+            raise ValueError("Yalnızca beklemedeki talepler onaylanabilir.")
+        siparis = self.depo.getir(talep["siparis_id"])
+        siparis.durum = "iptal_edildi"
+        self.depo.guncelle(siparis)
+        talep["durum"] = "onaylandi"
+        return talep
+    def iade_reddet(self, talep_id, red_nedeni):
+        talep = self._talebi_getir(talep_id)
+        if talep["durum"] != "beklemede":
+            raise ValueError("Yalnızca beklemedeki talepler reddedilebilir.")
+        if not str(red_nedeni).strip():
+            raise ValueError("Red nedeni boş bırakılamaz.")
+        talep["durum"] = "reddedildi"
+        talep["red_nedeni"] = str(red_nedeni).strip()
+        return talep
+    def tum_talepleri_getir(self):
+        return list(self._iade_talepleri.values())
+    def _talebi_getir(self, talep_id):
+        talep = self._iade_talepleri.get(talep_id)
+        if talep is None:
+            raise ValueError(f"İade talebi bulunamadı: {talep_id}")
+        return talep
         

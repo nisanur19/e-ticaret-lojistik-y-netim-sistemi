@@ -9,8 +9,8 @@ from .implementations import (
     MagazadanTeslimSiparis,
     KapidaOdeme,
     AbonelikSiparisi,
-    OnSiparis)
-
+    OnSiparis,
+    TaksitliSiparis)
 class SiparisDeposu:
     sinif_haritasi = {
         "StandartSiparis": StandartSiparis,
@@ -48,6 +48,11 @@ class SiparisDeposu:
         self._otomatik_kaydet()
     def tumunu_getir(self):
         return list(self._siparisler.values())
+    def musteriye_gore_filtrele(self, musteri_adi):
+        aranan = str(musteri_adi).strip().lower()
+        return [s for s in self._siparisler.values() if aranan in s.musteri_adi.lower()]
+    def duruma_gore_filtrele(self, durum):
+        return [s for s in self._siparisler.values() if s.durum == durum]
     def dosyaya_kaydet(self):
         if not self._dosya_yolu:
             return
@@ -74,6 +79,9 @@ class SiparisDeposu:
                 kayit["cikis_tarihi"] = siparis.cikis_tarihi.isoformat()
                 kayit["kapora_orani"] = siparis.kapora_orani
                 kayit["kapora_odendi"] = siparis._kapora_odendi
+            elif isinstance(siparis, TaksitliSiparis):
+                kayit["taksit_sayisi"] = siparis.taksit_sayisi
+                kayit["banka_adi"] = siparis.banka_adi
             veriler.append(kayit)
         self._dosya_yolu.write_text(json.dumps(veriler, ensure_ascii=False, indent=2), encoding="utf-8")
     def dosyadan_yukle(self):

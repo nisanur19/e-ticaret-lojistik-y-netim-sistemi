@@ -2,9 +2,9 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 class OrderBase(ABC):
     gecerli_durumlar=("olusturuldu","onaylandi","paketlendi","iptal_edildi")
-    def __init__(self,siparis_id,urunler,siparis_tarihi:datetime=None):
+    def __init__(self,siparis_id,musteri_adi,urunler,siparis_tarihi:datetime=None):
         self._siparis_id=siparis_id
-        self._musteri_adi=self._musteri_adi
+        self._musteri_adi=musteri_adi
         self._urunler=urunler
         self._siparis_tarihi=siparis_tarihi or datetime.now()
         self._durum="olusturuldu"
@@ -14,7 +14,7 @@ class OrderBase(ABC):
         return self._siparis_id
     @property
     def musteri_adi(self):
-        return self._siparis_adi
+        return self._musteri_adi
     @musteri_adi.setter
     def musteri_adi(self,deger):
         if not deger or not deger.strip():
@@ -30,7 +30,7 @@ class OrderBase(ABC):
         self._durum=yeni_durum
     @property
     def toplam_tutar(self):
-        return self.toplam_tutar
+        return self._toplam_tutar
     @abstractmethod
     def tutar_hesapla(self):
         pass
@@ -52,5 +52,15 @@ class OrderBase(ABC):
         if len(urunler)==0:
             return False
         return True
+    @staticmethod
+    def siparis_id_dogrula(siparis_id):
+        temiz_id = str(siparis_id).strip()
+        return len(temiz_id) >= 4 and " " not in temiz_id
+    @staticmethod
+    def tutar_dogrula(tutar):
+        try:
+            return float(tutar) >= 0.0
+        except (TypeError, ValueError):
+            return False
     
 
