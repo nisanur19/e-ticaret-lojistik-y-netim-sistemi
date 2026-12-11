@@ -1,0 +1,6 @@
+Ekip Numarasi: 8
+Ekip Adi: [Beyza ve Nisanur]
+GitHub Repo Baglantisi: https://github.com/nisanur19/e-ticaret-lojistik-y-netim-sistemi
+Ekip Uyeleri ve Modulleri:
+- [Nisanur Demir] - Modul 2 (Siparis Yonetim Modulu / order)
+- [Beyza Bolat] - Modul 1 (Depo Yonetim Modulu / warehouse)
