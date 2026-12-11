@@ -1,5 +1,5 @@
 from datetime import datetime,timedelta
-from module2.base import OrderBase
+from modul2.base import OrderBase
 # Standart teslimat süreli sipariş türünü temsil eder.
 class StandartSiparis(OrderBase):
     # Standart sipariş alanlarını ve başlangıç toplam tutarını ayarlar.
